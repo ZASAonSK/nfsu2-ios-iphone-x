@@ -15,7 +15,7 @@ permissions:
 jobs:
   build-ios:
     # macos-26 is GA and includes Xcode 26+, which this project requires.
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 360
 
     steps:
