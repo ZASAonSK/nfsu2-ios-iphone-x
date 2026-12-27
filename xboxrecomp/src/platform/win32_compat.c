@@ -1832,6 +1832,9 @@ static void *mach_map_fixed(void *address, size_t size, int prot)
         VM_INHERIT_DEFAULT
     );
     if (kr != KERN_SUCCESS) {
+        fprintf(stderr,
+                "[ios] mach_vm_map failed: address=%p size=%zu len=%llu prot=0x%x kr=%d (0x%x)\n",
+                address, size, (unsigned long long)len, (unsigned)prot, (int)kr, (unsigned)kr);
         return MAP_FAILED;
     }
     return (void *)(uintptr_t)addr;

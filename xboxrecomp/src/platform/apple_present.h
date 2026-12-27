@@ -15,6 +15,21 @@ static inline uint64_t xbox_apple_present_now(void)
     return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
 }
 
+/* Frames flipped so far, for the optional iOS on-screen FPS counter
+ * (src/ios/ios_fps.m). The renderer thread increments it; the UIKit main
+ * thread samples it without locking. */
+extern uint64_t xbox_apple_presented_frames;
+
+static inline void xbox_apple_present_note_frame(void)
+{
+    __atomic_fetch_add(&xbox_apple_presented_frames, 1, __ATOMIC_RELAXED);
+}
+
+static inline uint64_t xbox_apple_presented_frame_count(void)
+{
+    return __atomic_load_n(&xbox_apple_presented_frames, __ATOMIC_RELAXED);
+}
+
 /* Zero (the default) removes host pacing. An explicit positive cap remains
  * available without touching the audio or simulation clock. */
 static inline unsigned xbox_apple_present_fps_limit(void)

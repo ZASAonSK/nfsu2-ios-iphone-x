@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The Xbox guest uses one flat 4 GB address space (base view, RAM
+	     mirrors, contiguous window, apertures). On 3 GB iPhones the default
+	     process VA space is too small and fragmented for that reservation,
+	     so the layout fails with KERN_NO_SPACE. TrollStore preserves these
+	     entitlements when it re-signs the app on installation. -->
+	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
+	<true/>
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+</dict>
+</plist>

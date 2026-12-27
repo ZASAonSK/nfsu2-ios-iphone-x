@@ -43,8 +43,12 @@ void *ios_mapping_view(int port, void *base, size_t len, uint64_t off, int writa
     int flags = base ? (VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE) : VM_FLAGS_ANYWHERE;
     kern_return_t kr = vm_map(mach_task_self(), &addr, len, 0, flags, (mem_entry_name_port_t)port,
                               (vm_offset_t)off, FALSE, prot, prot, VM_INHERIT_NONE);
-    if (kr != KERN_SUCCESS)
+    if (kr != KERN_SUCCESS) {
+        fprintf(stderr,
+                "[ios] vm_map failed: base=%p len=%zu off=%llu flags=0x%x kr=%d (0x%x)\n",
+                base, len, (unsigned long long)off, (unsigned)flags, (int)kr, (unsigned)kr);
         return MAP_FAILED;
+    }
     return (void *)(uintptr_t)addr;
 }
 

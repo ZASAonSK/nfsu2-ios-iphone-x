@@ -96,9 +96,10 @@ if(IOS)
     find_package(SDL2 REQUIRED)
     enable_language(OBJC)
     target_sources(${PROJECT_NAME} PRIVATE src/ios/ios_host.c src/ios/ios_scene.m src/ios/ios_touch.m
-                                           src/ios/ios_import.m src/ios/ios_xiso.c src/ios/ios_touch_layout.m
-                                           src/ios/ios_touch_settings.m src/ios/ios_music.m)
-    set_source_files_properties(src/ios/ios_scene.m src/ios/ios_touch.m src/ios/ios_import.m
+                                           src/ios/ios_fps.m src/ios/ios_import.m src/ios/ios_xiso.c
+                                           src/ios/ios_touch_layout.m src/ios/ios_touch_settings.m
+                                           src/ios/ios_music.m)
+    set_source_files_properties(src/ios/ios_scene.m src/ios/ios_touch.m src/ios/ios_fps.m src/ios/ios_import.m
                                 src/ios/ios_touch_layout.m src/ios/ios_touch_settings.m src/ios/ios_music.m
                                 PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(${PROJECT_NAME} PRIVATE SDL2::SDL2main "-framework UniformTypeIdentifiers" "-framework AVFoundation")
@@ -112,8 +113,8 @@ if(IOS)
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/ios/Info.plist.in"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${NFSU2_IOS_BUNDLE_ID}"
         MACOSX_BUNDLE_BUNDLE_NAME "${_nfsu2_bundle_name}"
-        MACOSX_BUNDLE_SHORT_VERSION_STRING "0.3"
-        MACOSX_BUNDLE_BUNDLE_VERSION "2")
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "0.4"
+        MACOSX_BUNDLE_BUNDLE_VERSION "3")
 endif()
 
 # Movies: VP6 decoded by FFmpeg instead of the lifted On2 decoder
@@ -235,4 +236,22 @@ if(NINTENDO_SWITCH)
     else()
         nx_create_nro(${PROJECT_NAME} NACP "${NFSU2_NACP}")
     endif()
+endif()
+# Windows-hosted LLVM/xcross builds need the iOS compiler-rt runtime, which
+# the toolchain file does not link automatically. macOS/Xcode builds get it
+# from the SDK, so only add it when cross-compiling from Windows.
+if(IOS AND CMAKE_HOST_WIN32)
+    file(TO_CMAKE_PATH "$ENV{APPDATA}" _xcross_appdata)
+
+    set(_xcross_ios_runtime_default
+        "${_xcross_appdata}/xcross/swift-sdks/xcross-darwin.artifactbundle/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/21/lib/darwin/libclang_rt.ios.a"
+    )
+    set(NFSU2_XCROSS_IOS_RUNTIME "${_xcross_ios_runtime_default}" CACHE FILEPATH
+        "iOS compiler-rt runtime for Windows xcross builds")
+
+    if(NOT EXISTS "${NFSU2_XCROSS_IOS_RUNTIME}")
+        message(FATAL_ERROR "Missing iOS compiler runtime: ${NFSU2_XCROSS_IOS_RUNTIME}")
+    endif()
+
+    target_link_libraries(${PROJECT_NAME} PRIVATE "${NFSU2_XCROSS_IOS_RUNTIME}")
 endif()

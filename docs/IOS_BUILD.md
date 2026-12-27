@@ -2,8 +2,10 @@
 
 This fork adds an Apple host to the NFSU2 Xbox recompilation: a native **Metal** renderer
 (MoltenVK/Vulkan as a fallback), touch controls, controller support, in-app game import and
-background pause. Everything below happens on **your own Mac with your own copy of the game**:
-no game data or lifted code is in this repository, and none may be shared.
+background pause. Everything below happens on **your own machine with your own copy of the game**:
+no game data or lifted code is in this repository, and none may be shared. The main path uses
+**Xcode on a Mac**; [Building on Windows (LLVM/xcross)](#building-on-windows-llvmxcross) documents
+the Windows-hosted cross-compile used for the 0.4 TrollStore IPA.
 
 What you need:
 
@@ -111,6 +113,57 @@ xcrun devicectl device install app --device <UDID> build-ios/Release-iphoneos/nf
 The first time, allow the developer on the phone: Settings → General → VPN & Device Management.
 After a change to a CMake file, run `cmake build-ios` again before `xcodebuild`.
 
+### Building on Windows (LLVM/xcross)
+
+The 0.4 IPA can be built on Windows with LLVM/lld and an xcross Darwin SDK, without Xcode.
+`cmake/ios-windows-toolchain.cmake` selects `clang.exe`, `llvm-ar.exe`, `llvm-ranlib.exe` and
+targets `arm64-apple-ios16.0`. Override the defaults with `LLVM_BIN` (directory containing the
+LLVM tools) and `XCROSS_DARWIN_SDK` (path to the `iPhoneOS.sdk` inside the xcross bundle).
+Prepare the iOS dependencies from section 5 in a local `deps/device` prefix (the dependency
+scripts expect a POSIX shell, so run them in Git Bash or WSL), then configure with Ninja:
+
+```powershell
+cmake -S . -B build-ios -G Ninja `
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/ios-windows-toolchain.cmake" `
+  -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_PREFIX_PATH="$PWD/deps/device" `
+  -DNFSU2_VULKAN=ON `
+  -DNFSU2_REGION=PAL `
+  -DNFSU2_GEN_DIR="$PWD/generated-pal" `
+  -DNFSU2_MANUAL_SOURCE="$PWD/recomp_manual.c" `
+  -DNFSU2_IOS_BUNDLE_ID=com.devz.nfsu2
+cmake --build build-ios
+```
+
+`CMakeLists.txt` links the xcross iOS compiler-rt (`libclang_rt.ios.a`) automatically when
+`CMAKE_HOST_WIN32` is set; override its path with `NFSU2_XCROSS_IOS_RUNTIME` if needed. `deps/`,
+`generated-pal/` and the generated root `recomp_manual.c` are local/private build inputs and are
+git-ignored. Package the result with the TrollStore script below or with `tools/package_ipa.py`.
+
+### TrollStore IPA (no Apple ID; required on 3 GB iPhones)
+
+The Xbox guest layout needs one flat 4 GB host window. A 3 GB iPhone (for example
+iPhone X) only has about 3.375 GiB of usable virtual address space, split by the
+4 GB shared-cache region, so `mmap` of the guest span fails and the boot crashes at
+guest `0x8001003C`. The `com.apple.developer.kernel.extended-virtual-addressing`
+entitlement lifts that limit. A free Apple ID cannot sign it, but TrollStore
+preserves arbitrary entitlements from an `ldid` fakesignature:
+
+```sh
+python3 tools/package_trollstore_ipa.py build-ios/nfsu2_recomp.app NFSU2-TrollStore.ipa
+```
+
+The script fakesigns the app with `ios/entitlements-trollstore.plist`
+(`extended-virtual-addressing` and `increased-memory-limit`), verifies both are
+embedded, and zips the IPA. When a local Ninja build did not run Xcode's `actool`
+(no `Assets.car`), it also adds the loose icons from `ios/icons/` and the
+`CFBundleIcons` entries to `Info.plist`, so the home-screen icon appears. It needs
+`ldid` — put `ldid.exe` in `tools/` (download
+`ldid_w64_x86_64.exe` from the Procursus ldid releases) or pass `--ldid`/set
+`LDID`. Send the resulting IPA to TrollStore on the phone. A plain sideload
+(AltStore/Sideloadly) cannot grant the VA entitlement and will still fail on 3 GB
+devices; 4 GB+ iPhones (iPhone XS and newer) have a large enough VA hole without it.
+
 ## 7. Put the game on the phone
 
 Either:
@@ -131,6 +184,7 @@ Either:
 - **Customize touch controls:** tap **Edit** at the top of the game screen, select **Menu** or **Driving**, then select a button. Change its horizontal/vertical position, size, visibility or action. Opacity applies to that entire layout. A live preview updates while you edit. Tap the navigation Back button to return to the list, then **Save**; **Cancel** discards changes. **Reset menu/driving layout** restores just that profile. Preferences persist in the app. The game, audio and renderer pause while editing, including when switching away from the app.
 - **MP3 music:** Edit → **My Music · Import MP3s** → **Add MP3s from Files** accepts multiple MP3 files. Turn on **My Music** to play the imported playlist, use **Next Track** to skip and adjust its independent volume. Files persist in `Documents/Music`; music settings apply immediately, independently of layout Save/Cancel. Playback pauses in the background and on interruptions/headphone removal. This mixes with game audio; turn down the original soundtrack in the game's audio options to retain engine sounds with only your own music.
 - **Controller handoff:** connecting a physical SDL-supported controller releases and hides touch input; disconnecting restores it. Edit stays visible. Custom touch remapping affects the mobile pad; controller mappings follow the game/SDL controller mapping. `NFSU2_TOUCH=2` keeps the overlay visible and reattaches it behind physical controllers so they retain port 0.
+- **FPS overlay:** add `NFSU2_FPS_OVERLAY=1` to `Documents/nfsu2x_env.txt` to show a non-interactive live FPS counter at the bottom centre of the game. It updates twice a second from the presented-frame counter used by both Metal and MoltenVK, works with or without touch controls, and respects the safe area. It shows the rate after `NFSU2_FPS_LIMIT` (for example about 30 FPS with a 30 FPS cap).
 - **Settings:** `Documents/nfsu2x_env.txt` on the phone (Files app → NFSU2), one `KEY=VALUE` per line,
   the same names as the Linux/Switch builds. Useful ones:
 
@@ -139,6 +193,7 @@ Either:
   | `NFSU2_RENDERER=vulkan` | MoltenVK instead of the native Metal renderer |
   | `NFSU2_TOUCH=0` / `=2` | no touch controls / always show them |
   | `NFSU2_FPS_LIMIT=60` | optional presentation ceiling (default 0 = uncapped; accepts 0–1000, invalid values fall back to uncapped) |
+  | `NFSU2_FPS_OVERLAY=1` | live FPS counter at the bottom centre of the game (off by default; independent of touch controls) |
   | `NFSU2_SCREEN=fit` / `=fill` | preserve aspect ratio / fill the screen (iOS default: fill, with stretching on wider screens) |
   | `NFSU2_TOUCH_LAYOUT=drive` | start with the driving overlay rather than Menu |
   | `NFSU2_FULLSCREEN=0` | start windowed on macOS (F11 toggles fullscreen) |

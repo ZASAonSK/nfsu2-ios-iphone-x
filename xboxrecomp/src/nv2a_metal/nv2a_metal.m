@@ -2832,6 +2832,7 @@ static void mtl_flip_inner(void)
     xbox_apple_limit_frame();
     pend_flush();
     s_frame++;
+    xbox_apple_present_note_frame();
     if (s_inst_alt)
         s_inst_on = s_frame & 1;
     {

@@ -2213,6 +2213,29 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
             }
         }
 
+#if defined(__APPLE__)
+        /* Without the reservation the fallback below places the base at an
+         * arbitrary address, and the mirror/aperture offsets derived from it
+         * run into the shared cache region or past the address-space limit.
+         * That produced a fault at guest 0x8001003C (the fake kernel PE
+         * header) instead of explaining why. On iOS the entitlement
+         * com.apple.developer.kernel.extended-virtual-addressing gives the
+         * process a 63 GB VA space; TrollStore preserves it when the app is
+         * fakesigned (tools/package_trollstore_ipa.py). */
+        if (!g_span_base) {
+            fprintf(stderr,
+                "  ERROR: could not reserve the 4 GB guest address-space span.\n"
+                "  The Xbox layout maps guest RAM, its mirrors, the contiguous\n"
+                "  window and the device apertures into one flat 4 GB window.\n"
+                "  On iOS this needs the Extended Virtual Addressing entitlement\n"
+                "  (com.apple.developer.kernel.extended-virtual-addressing);\n"
+                "  see tools/package_trollstore_ipa.py.\n");
+            CloseHandle(g_mapping_handle);
+            g_mapping_handle = NULL;
+            return FALSE;
+        }
+#endif
+
         const size_t n_bases = sizeof(try_bases) / sizeof(try_bases[0]);
         for (size_t i = 0; !g_memory_base && i < n_bases; i++) {
             LPVOID hint = try_bases[i] ? (LPVOID)try_bases[i] : NULL;

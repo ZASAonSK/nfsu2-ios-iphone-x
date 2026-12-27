@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4 — 2026-12-27
+
+### iPhone X and TrollStore support
+
+- Add `tools/package_trollstore_ipa.py` and `ios/entitlements-trollstore.plist` to fakesign the app with `com.apple.developer.kernel.extended-virtual-addressing` and `com.apple.developer.kernel.increased-memory-limit`, fixing the 4 GB guest span reservation failure on 3 GB iPhones such as the iPhone X (iOS 16).
+- Report a clear Apple-specific memory-layout error when the 4 GB guest span cannot be reserved, instead of falling back to a bad base and faulting at guest `0x8001003C`; add diagnostics for failed `vm_map` and `mach_vm_map` mappings.
+- When a local Ninja/Xcross build lacks Xcode's `Assets.car`, the TrollStore packager adds loose icons from `ios/icons/` and the matching `CFBundleIcons` / `CFBundleIcons~ipad` entries to `Info.plist` so the home-screen icon appears.
+- Add Windows-hosted LLVM/lld iOS cross-compilation support through `cmake/ios-windows-toolchain.cmake` and automatic linking of the xcross iOS compiler-rt runtime.
+
+### Diagnostics and display
+
+- Add the optional in-game FPS overlay (`NFSU2_FPS_OVERLAY=1`): a non-interactive, safe-area-aware label at the bottom centre that samples presented frames from both the Metal and MoltenVK renderers twice per second.
+- Keep existing frame pacing (`NFSU2_FPS_LIMIT`), render scale (`RECOMP_GL_SCALE`), touch controls, controllers, music and region profiles unchanged.
+
+### Validation
+
+- Booted and rendered on an iPhone X (iOS 16, 3 GB RAM) via TrollStore with the extended virtual addressing and increased memory limit entitlements.
+- Rebuilt and verified the 0.4 TrollStore IPA contains the embedded entitlements and loose app icons.
+
 ## 0.3 — 2026-10-15
 
 ### Mobile experience

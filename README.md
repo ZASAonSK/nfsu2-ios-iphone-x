@@ -2,7 +2,7 @@
 
 Unofficial native port of the original Xbox **Need for Speed: Underground 2**, based on [myUdav4iik/nfsu2-ios](https://github.com/myUdav4iik/nfsu2-ios) and [antoxa2584x/nfsu2-sw](https://github.com/antoxa2584x/nfsu2-sw). Uses static recompilation and a native Metal renderer; no JIT is required.
 
-**[Download the latest IPA](https://github.com/DevZer0D4Y/nfsu2-ios/releases/latest)** · [Changelog](CHANGELOG.md) · [Region support](docs/REGIONS.md) · [Build guide](docs/IOS_BUILD.md)
+**[Download the latest release](https://github.com/ZASAonSK/nfsu2-ios-iphone-x/releases/latest)** · [Changelog](CHANGELOG.md) · [Region support](docs/REGIONS.md) · [Build guide](docs/IOS_BUILD.md)
 
 This repository contains source and build tools. **Game discs, extracted game files, translated game-code output, signing credentials and music are not included.** Supply your own disc. The icon artwork is the supplied game cover; game names/artwork belong to their respective owners. This project is not affiliated with EA or Microsoft.
 
@@ -12,6 +12,7 @@ This repository contains source and build tools. **Game discs, extracted game fi
 
 - Fullscreen landscape presentation on iPhone and iPad, with an optional aspect-fit mode. The macOS host also supports fullscreen and the F11 shortcut.
 - Uncapped presentation by default, replacing the earlier 60 FPS ceiling. Set `NFSU2_FPS_LIMIT` to a positive value up to 1000 to select a ceiling, or `0` for uncapped. This removes the port's limiter; it does not guarantee a particular FPS or bypass the display's refresh rate.
+- Optional live FPS overlay at the bottom centre (`NFSU2_FPS_OVERLAY=1`), sampled from presented frames on both the Metal and MoltenVK paths. It respects safe areas, sits above the game view and never intercepts touches.
 - PAL presentation uses an immediate-flip override while preserving the game's buffer and fence flags.
 - iOS defaults to **4× internal width and height**, or 16× the original pixel count. Lower `RECOMP_GL_SCALE` to reduce GPU load. This is internal rendering resolution, not a texture replacement pack.
 - ProMotion and Game Mode opt-in metadata are included. The device and operating system determine their actual behavior.
@@ -56,9 +57,11 @@ This repository contains source and build tools. **Game discs, extracted game fi
 
 ### App identity and public distribution
 
-- Supplied NFSU2 game-cover icon, display name **NFSU2**, bundle identifier **`com.devz.nfsu2`**, version **0.3**, build **2**.
+- Supplied NFSU2 game-cover icon, display name **NFSU2**, bundle identifier **`com.devz.nfsu2`**, version **0.4**, build **3**.
+- **TrollStore IPA packaging** (`tools/package_trollstore_ipa.py`) embeds the `extended-virtual-addressing` and `increased-memory-limit` entitlements with `ldid`, so the 4 GB guest layout also starts on 3 GB iPhones such as the iPhone X. A local Ninja/Xcross build that skipped Xcode's `actool` gets loose icons from `ios/icons/` and matching `CFBundleIcons` entries from the same script.
+- Windows-hosted iOS cross-compilation is supported with LLVM/lld and the xcross Darwin SDK (`cmake/ios-windows-toolchain.cmake`).
 - Public source excludes game discs/assets, generated game code, personal music, signing credentials and local developer logs/notes. Source test fixtures are synthetic.
-- The committed unsigned IPA includes a SHA-256 checksum. Packaging removes provisioning profiles and code signatures, and replaces FFmpeg's informational local configure prefix without changing Mach-O offsets. Sign the app for your own device before installation.
+- The committed unsigned 0.3 IPA and its SHA-256 checksum remain in `dist/`; the 0.4 TrollStore IPA and checksum are attached to Releases. Packaging removes provisioning profiles and code signatures, and replaces FFmpeg's informational local configure prefix without changing Mach-O offsets. Sign the app for your own device before installation.
 - Added the [changelog](CHANGELOG.md), [region guide](docs/REGIONS.md), updated [build guide](docs/IOS_BUILD.md) and the support/community links below.
 
 ## Validation and current limits
@@ -68,13 +71,14 @@ This repository contains source and build tools. **Game discs, extracted game fi
 - MP3 checks cover decoding/playback, imports, duplicates, playlist persistence, switching, volume and interruption/lifecycle handling. XISO tests use synthetic images, including malformed inputs.
 - Metal GPU checks validate pixels, encoder state, clears, feedback snapshots and transform constants at native and 4× scale, including changed constants and instanced draws.
 - Installed and launched on an **iPhone 16 Pro Max**. All **191 transferred disc files** matched their source sizes and SHA-1 checksums on-device. Earlier testing on an iPhone 14 Pro Max confirmed that the PAL game and touch controls ran.
+- Booted and rendered on an **iPhone X (iOS 16, 3 GB RAM)** via TrollStore with the extended virtual addressing and increased memory limit entitlements. Without the entitlement the 4 GB guest span cannot be reserved and the app now reports that clearly instead of faulting at guest `0x8001003C`.
 - A synthetic constant-upload workload reduced CPU submission time by roughly **7–9%**. This is not a measured improvement to gameplay FPS. Sustained race performance and real race/pause/options layout transitions still need device validation; automated transitions passing does not establish every in-game screen is covered.
 - At 4× scale, demanding scenes may still be GPU-limited. Uncapped presentation does not promise 60 or 120 FPS. Reduce the internal scale if needed.
 
 ## Requirements and installation
 
-1. Download [NFSU2-PAL-0.3-unsigned.ipa](https://github.com/DevZer0D4Y/nfsu2-ios/releases/download/v0.3/NFSU2-PAL-0.3-unsigned.ipa) and [its SHA-256 checksum](https://github.com/DevZer0D4Y/nfsu2-ios/releases/download/v0.3/NFSU2-PAL-0.3-unsigned.ipa.sha256) from [Releases](https://github.com/DevZer0D4Y/nfsu2-ios/releases/latest).
-2. Sign and install the IPA using your preferred sideloading tool, such as AltStore, SideStore, Sideloadly or ESign. The public IPA contains no developer signature or provisioning profile.
+1. **TrollStore (recommended for 3 GB iPhones such as iPhone X):** download `NFSU2-TrollStore.ipa` and its SHA-256 checksum from [Releases](https://github.com/ZASAonSK/nfsu2-ios-iphone-x/releases/latest), then install the IPA with TrollStore. The ad-hoc signature embeds `com.apple.developer.kernel.extended-virtual-addressing` and `com.apple.developer.kernel.increased-memory-limit`, which the 4 GB guest layout needs on 3 GB phones. On iOS 16 the Vulkan/MoltenVK renderer is used; iOS 17+ uses native Metal by default.
+2. **Unsigned sideload (4 GB+ iPhones such as iPhone XS and newer):** download [NFSU2-PAL-0.3-unsigned.ipa](https://github.com/DevZer0D4Y/nfsu2-ios/releases/download/v0.3/NFSU2-PAL-0.3-unsigned.ipa) and [its SHA-256 checksum](https://github.com/DevZer0D4Y/nfsu2-ios/releases/download/v0.3/NFSU2-PAL-0.3-unsigned.ipa.sha256) from the upstream [Releases](https://github.com/DevZer0D4Y/nfsu2-ios/releases/latest), or build 0.4 yourself. Sign and install it with AltStore, SideStore, Sideloadly or ESign. A plain sideload cannot grant the VA entitlement, so 3 GB devices fail on the guest reservation even with the 0.4 memory-layout error message.
 3. Supply your own original Xbox **European PAL** disc image matching the [supported executable](docs/REGIONS.md). The current IPA does not run arbitrary regional executables.
 4. Launch **NFSU2** and select your ISO, or copy the extracted files into the directory below. Keep enough free space for both your ISO and its extracted contents during import; the verified European disc extracts to about 4.45 GB.
 
@@ -91,6 +95,7 @@ The bundle identifier is **`com.devz.nfsu2`**. Keep the same bundle ID and signi
 - SDL-supported physical controllers take over from the touch pad; disconnecting restores touch input.
 - **Edit → My Music → Add MP3s from Files** imports your tracks. Use the **My Music** switch, **Next Track** and playlist volume. To hear only your playlist with engine sounds, lower the original soundtrack's Music volume in the game's audio options.
 - The image fills the screen. Presentation defaults to uncapped; iOS defaults to 4× internal width/height (16× the pixels). Actual performance depends on hardware, scene and heat.
+- For a live in-game counter, add `NFSU2_FPS_OVERLAY=1` to `Documents/nfsu2x_env.txt`; the overlay appears at the bottom centre and updates twice a second. With `NFSU2_FPS_LIMIT=30` it will read at most about 30 FPS; set the limit to `0` to measure uncapped performance.
 
 Saves stay in `Documents/game/UDATA` and `TDATA`. Import preserves existing saves and keeps the previous installation until the replacement succeeds. Backgrounding pauses the game, audio, custom music and GPU work.
 
@@ -102,6 +107,7 @@ Optional overrides go in `Documents/nfsu2x_env.txt`, one `KEY=VALUE` per line:
 |---|---|
 | `RECOMP_GL_SCALE=4` | Internal render scale; 4 is the iOS default. Lower values reduce GPU work. |
 | `NFSU2_FPS_LIMIT=0` | Uncapped presentation; positive values up to 1000 set a ceiling. |
+| `NFSU2_FPS_OVERLAY=1` | Live FPS counter at the bottom centre on iOS (off by default). |
 | `NFSU2_SCREEN=fit` | Preserve aspect ratio instead of filling the screen. |
 | `NFSU2_AUTO_CONTROLS=0` | Use manual Menu/Drive selection. |
 | `NFSU2_TOUCH=2` | Keep touch graphics visible with a physical controller. |
@@ -109,7 +115,7 @@ Optional overrides go in `Documents/nfsu2x_env.txt`, one `KEY=VALUE` per line:
 
 ## Build and validation
 
-See [iOS build instructions](docs/IOS_BUILD.md) and [region profiles](docs/REGIONS.md). The default bundle ID is `com.devz.nfsu2`; override `NFSU2_IOS_BUNDLE_ID` and select your own signing team when building. Native VP6 movies use separately linked LGPL FFmpeg frameworks.
+See [iOS build instructions](docs/IOS_BUILD.md) and [region profiles](docs/REGIONS.md). The default bundle ID is `com.devz.nfsu2`; override `NFSU2_IOS_BUNDLE_ID` and select your own signing team when building. Native VP6 movies use separately linked LGPL FFmpeg frameworks. Windows can cross-compile the same iOS target with LLVM/lld and the xcross SDK via `cmake/ios-windows-toolchain.cmake`; see [Building on Windows (LLVM/xcross)](docs/IOS_BUILD.md#building-on-windows-llvmxcross).
 
 Source-level regressions are in `tests/apple_touch`, `tests/metal_bindings` and `tests/xiso`. They use synthetic fixtures; no retail disc or music is required. The Metal checks validate GPU pixels, encoder state, feedback snapshots and transform constants at native and 4× scale. CPU submission microbenchmarks do not establish an iPhone gameplay FPS gain.
 

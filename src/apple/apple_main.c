@@ -36,6 +36,8 @@ int ios_attach_window_to_scene(SDL_Window *window);   /* src/ios/ios_scene.m */
 void ios_touch_attach(SDL_Window *window);            /* src/ios/ios_touch.m */
 void ios_touch_controllers_changed(void);
 void ios_touch_update_auto(void);
+void ios_fps_attach(SDL_Window *window);              /* src/ios/ios_fps.m */
+void ios_fps_update(void);
 int ios_import_game(const char *game_dir);            /* src/ios/ios_import.m */
 void ios_verify_game(const char *game_dir);
 #endif
@@ -94,8 +96,10 @@ static void make_surface(void *arg)
     SurfaceReq *r = (SurfaceReq *)arg;
     r->ok = SDL_Vulkan_CreateSurface(s_win, r->inst, r->surface);
 #if TARGET_OS_IPHONE
-    if (r->ok)
+    if (r->ok) {
         ios_touch_attach(s_win);        /* above the Metal view SDL just added */
+        ios_fps_attach(s_win);
+    }
 #endif
 }
 
@@ -129,8 +133,10 @@ static void make_layer(void *arg)
     if (view)
         s_layer = SDL_Metal_GetLayer(view);
 #if TARGET_OS_IPHONE
-    if (s_layer)
+    if (s_layer) {
         ios_touch_attach(s_win);        /* above the Metal view SDL just added */
+        ios_fps_attach(s_win);
+    }
 #endif
 }
 
@@ -358,6 +364,7 @@ int main(int argc, char **argv)
 #if TARGET_OS_IPHONE
         int got_event = SDL_WaitEventTimeout(&e, 50);
         ios_touch_update_auto();
+        ios_fps_update();
         if (!got_event) continue;
 #else
         if (!SDL_WaitEvent(&e)) continue;

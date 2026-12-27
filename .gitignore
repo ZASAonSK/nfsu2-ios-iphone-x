@@ -80,6 +80,12 @@ vkpipes_sv.bin
 
 # Local validation scratch files
 /work/
+# Local Windows/xcross build inputs and private generated PAL translation
+/deps/
+/generated-pal/
+/recomp_manual.c
+/ipa-staging/
+/trollstore-ipa/
 
 # Private credentials, signing material and local exports
 .env

@@ -3362,6 +3362,9 @@ static void vk_flip(void)
     xbox_apple_limit_frame();
 #endif
     s_frame++;
+#if defined(__APPLE__)
+    xbox_apple_present_note_frame();
+#endif
     if (s_inst_alt)
         s_inst_on = s_frame & 1;
     {
