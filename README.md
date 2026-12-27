@@ -14,7 +14,7 @@ This repository contains source and build tools. **Game discs, extracted game fi
 - Uncapped presentation by default, replacing the earlier 60 FPS ceiling. Set `NFSU2_FPS_LIMIT` to a positive value up to 1000 to select a ceiling, or `0` for uncapped. This removes the port's limiter; it does not guarantee a particular FPS or bypass the display's refresh rate.
 - Optional live FPS overlay at the bottom centre (`NFSU2_FPS_OVERLAY=1`), sampled from presented frames on both the Metal and MoltenVK paths. It respects safe areas, sits above the game view and never intercepts touches.
 - PAL presentation uses an immediate-flip override while preserving the game's buffer and fence flags.
-- iOS defaults to **4× internal width and height**, or 16× the original pixel count. Lower `RECOMP_GL_SCALE` to reduce GPU load. This is internal rendering resolution, not a texture replacement pack.
+- iOS defaults to **1× internal width and height** (native internal resolution) for better performance on devices such as the iPhone X. Set `RECOMP_GL_SCALE=4` for 4× internal resolution (16× the pixels) if you want sharper rendering. This is internal rendering resolution, not a texture replacement pack.
 - ProMotion and Game Mode opt-in metadata are included. The device and operating system determine their actual behavior.
 
 ### Touch controls and controllers
@@ -57,7 +57,7 @@ This repository contains source and build tools. **Game discs, extracted game fi
 
 ### App identity and public distribution
 
-- Supplied NFSU2 game-cover icon, display name **NFSU2**, bundle identifier **`com.zasaonsk.nfsu2`**, version **0.4**, build **4**.
+- Supplied NFSU2 game-cover icon, display name **NFSU2**, bundle identifier **`com.zasaonsk.nfsu2`**, version **0.4**, build **5**.
 - **TrollStore IPA packaging** (`tools/package_trollstore_ipa.py`) embeds the `extended-virtual-addressing` and `increased-memory-limit` entitlements with `ldid`, so the 4 GB guest layout also starts on 3 GB iPhones such as the iPhone X. A local Ninja/Xcross build that skipped Xcode's `actool` gets loose icons from `ios/icons/` and matching `CFBundleIcons` entries from the same script.
 - Windows-hosted iOS cross-compilation is supported with LLVM/lld and the xcross Darwin SDK (`cmake/ios-windows-toolchain.cmake`).
 - Public source excludes game discs/assets, generated game code, personal music, signing credentials and local developer logs/notes. Source test fixtures are synthetic.
@@ -82,7 +82,7 @@ This repository contains source and build tools. **Game discs, extracted game fi
 3. Supply your own original Xbox **European PAL** disc image matching the [supported executable](docs/REGIONS.md). The current IPA does not run arbitrary regional executables.
 4. Launch **NFSU2** and select your ISO, or copy the extracted files into the directory below. Keep enough free space for both your ISO and its extracted contents during import; the verified European disc extracts to about 4.45 GB.
 
-The app targets iPhone and iPad on iOS/iPadOS 16 or later; the native Metal path requires iOS 17 or later. Performance varies with the device, resolution and temperature. Lower `RECOMP_GL_SCALE` if 4× is too demanding.
+The app targets iPhone and iPad on iOS/iPadOS 16 or later; the native Metal path requires iOS 17 or later. Performance varies with the device, resolution and temperature. `RECOMP_GL_SCALE` defaults to 1× on iOS; raise it up to 4 for sharper output if performance allows.
 
 The bundle identifier is **`com.zasaonsk.nfsu2`**. Keep the same bundle ID and signing identity when updating to retain app data. Builds installed with an older identifier (`com.devz.nfsu2`) have separate storage; back up their game files and saves before changing apps, or re-import the game and move `Documents/game/UDATA` and `TDATA` to the new container.
 
@@ -94,7 +94,7 @@ The bundle identifier is **`com.zasaonsk.nfsu2`**. Keep the same bundle ID and s
 - PAL controls automatically switch between Drive and Menu for gameplay and pause/options/frontend. A manual layout toggle remains available. **Edit** customizes the two layouts independently: button positions, size, opacity, visibility and mappings.
 - SDL-supported physical controllers take over from the touch pad; disconnecting restores touch input.
 - **Edit → My Music → Add MP3s from Files** imports your tracks. Use the **My Music** switch, **Next Track** and playlist volume. To hear only your playlist with engine sounds, lower the original soundtrack's Music volume in the game's audio options.
-- The image fills the screen. Presentation defaults to uncapped; iOS defaults to 4× internal width/height (16× the pixels). Actual performance depends on hardware, scene and heat.
+- The image fills the screen. Presentation defaults to uncapped; iOS defaults to 1× internal width/height. Actual performance depends on hardware, scene and heat.
 - For a live in-game counter, add `NFSU2_FPS_OVERLAY=1` to `Documents/nfsu2x_env.txt`; the overlay appears at the bottom centre and updates twice a second. With `NFSU2_FPS_LIMIT=30` it will read at most about 30 FPS; set the limit to `0` to measure uncapped performance.
 
 Saves stay in `Documents/game/UDATA` and `TDATA`. Import preserves existing saves and keeps the previous installation until the replacement succeeds. Backgrounding pauses the game, audio, custom music and GPU work.
@@ -105,7 +105,7 @@ Optional overrides go in `Documents/nfsu2x_env.txt`, one `KEY=VALUE` per line:
 
 | Setting | Effect |
 |---|---|
-| `RECOMP_GL_SCALE=4` | Internal render scale; 4 is the iOS default. Lower values reduce GPU work. |
+| `RECOMP_GL_SCALE=1` | Internal render scale; 1 is the iOS default (native internal resolution). Raise up to 4 for sharper output or lower for performance. |
 | `NFSU2_FPS_LIMIT=0` | Uncapped presentation; positive values up to 1000 set a ceiling. |
 | `NFSU2_FPS_OVERLAY=1` | Live FPS counter at the bottom centre on iOS (off by default). |
 | `NFSU2_SCREEN=fit` | Preserve aspect ratio instead of filling the screen. |

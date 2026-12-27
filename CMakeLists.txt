@@ -114,7 +114,7 @@ if(IOS)
         MACOSX_BUNDLE_GUI_IDENTIFIER "${NFSU2_IOS_BUNDLE_ID}"
         MACOSX_BUNDLE_BUNDLE_NAME "${_nfsu2_bundle_name}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "0.4"
-        MACOSX_BUNDLE_BUNDLE_VERSION "4")
+        MACOSX_BUNDLE_BUNDLE_VERSION "5")
 endif()
 
 # Movies: VP6 decoded by FFmpeg instead of the lifted On2 decoder
