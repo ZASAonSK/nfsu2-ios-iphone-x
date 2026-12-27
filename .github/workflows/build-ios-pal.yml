@@ -16,6 +16,8 @@ jobs:
   build-ios:
     runs-on: macos-26-intel
     timeout-minutes: 360
+    env:
+      NFSU2_DEPS: ${{ runner.temp }}/nfsu2-deps
     steps:
       - name: Checkout private source repository
         uses: actions/checkout@v4
@@ -55,11 +57,19 @@ jobs:
           echo "PAL default.xbe SHA-1: $ACTUAL"
           test "$ACTUAL" = "$EXPECTED"
 
+      - name: Cache iOS dependency sources and builds
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.NFSU2_DEPS }}
+          key: ios-deps-v1-${{ runner.os }}-${{ hashFiles('tools/build_ios_deps.sh', 'tools/build_ffmpeg_apple.sh') }}
+
       - name: Download pinned iOS dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
-          DEPS="$RUNNER_TEMP/nfsu2-deps"
+          DEPS="$NFSU2_DEPS"
           mkdir -p "$DEPS/src/sdl2" "$DEPS/src/glslang" "$DEPS/src/moltenvk" "$DEPS/src/ffmpeg"
           curl -fL --retry 3 'https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz' | tar -xz -C "$DEPS/src/sdl2"
           curl -fL --retry 3 'https://github.com/KhronosGroup/glslang/archive/refs/tags/16.6.0.tar.gz' | tar -xz -C "$DEPS/src/glslang"
@@ -68,16 +78,26 @@ jobs:
           curl -fL --retry 3 -o "$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" 'https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz'
           echo '733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1  '"$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" | shasum -a 256 -c -
           tar -xf "$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" -C "$DEPS/src/ffmpeg"
-          echo "NFSU2_DEPS=$DEPS" >> "$GITHUB_ENV"
 
       - name: Build SDL2, glslang, MoltenVK and FFmpeg for iOS arm64
+        if: steps.cache-deps.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
           DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 bash tools/build_ios_deps.sh device
           DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 bash tools/build_ffmpeg_apple.sh device
 
+      - name: Cache generated PAL translation
+        id: cache-gen
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/nfsu2-gen
+            ${{ runner.temp }}/nfsu2-pal-work
+          key: pal-gen-v1-${{ runner.os }}-${{ hashFiles('tools/regen_pal.sh', 'tools/prepare_pal.py', 'config/seed_functions_pal.json', 'src/recomp_manual.c', 'xboxrecomp/tools/**/*.py', 'xboxrecomp/templates/**') }}
+
       - name: Generate the PAL translation in the ephemeral runner
+        if: steps.cache-gen.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -89,6 +109,14 @@ jobs:
           NFSU2_GEN_DIR="$RUNNER_TEMP/nfsu2-gen" \
           NFSU2_PAL_WORK="$RUNNER_TEMP/nfsu2-pal-work" \
             bash tools/regen_pal.sh
+
+      - name: Verify cached PAL translation
+        if: steps.cache-gen.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$RUNNER_TEMP/nfsu2-gen"
+          test -f "$RUNNER_TEMP/nfsu2-pal-work/recomp_manual.c"
 
       - name: Add temporary iOS Mach VM failure diagnostics
         shell: bash
