@@ -16,15 +16,12 @@ jobs:
   build-ios:
     runs-on: macos-26-intel
     timeout-minutes: 360
-
     steps:
-      # Build scripts and iOS project are on optimize-apple-touch.
       - name: Checkout private source repository
         uses: actions/checkout@v4
         with:
           ref: optimize-apple-touch
 
-      # Diagnostic helper is stored on the private repository's main branch.
       - name: Checkout workflow helper
         uses: actions/checkout@v4
         with:
@@ -63,25 +60,13 @@ jobs:
         run: |
           set -euo pipefail
           DEPS="$RUNNER_TEMP/nfsu2-deps"
-          mkdir -p "$DEPS/src/sdl2" "$DEPS/src/glslang" \
-                   "$DEPS/src/moltenvk" "$DEPS/src/ffmpeg"
-
-          curl -fL --retry 3 \
-            'https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz' \
-            | tar -xz -C "$DEPS/src/sdl2"
-
-          curl -fL --retry 3 \
-            'https://github.com/KhronosGroup/glslang/archive/refs/tags/16.6.0.tar.gz' \
-            | tar -xz -C "$DEPS/src/glslang"
-
-          curl -fL --retry 3 -o "$RUNNER_TEMP/MoltenVK-ios.tar" \
-            'https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-ios.tar'
+          mkdir -p "$DEPS/src/sdl2" "$DEPS/src/glslang" "$DEPS/src/moltenvk" "$DEPS/src/ffmpeg"
+          curl -fL --retry 3 'https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz' | tar -xz -C "$DEPS/src/sdl2"
+          curl -fL --retry 3 'https://github.com/KhronosGroup/glslang/archive/refs/tags/16.6.0.tar.gz' | tar -xz -C "$DEPS/src/glslang"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/MoltenVK-ios.tar" 'https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-ios.tar'
           tar -xf "$RUNNER_TEMP/MoltenVK-ios.tar" -C "$DEPS/src/moltenvk"
-
-          curl -fL --retry 3 -o "$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" \
-            'https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz'
-          echo '733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1  '"$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" \
-            | shasum -a 256 -c -
+          curl -fL --retry 3 -o "$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" 'https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz'
+          echo '733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1  '"$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" | shasum -a 256 -c -
           tar -xf "$RUNNER_TEMP/ffmpeg-7.1.1.tar.xz" -C "$DEPS/src/ffmpeg"
           echo "NFSU2_DEPS=$DEPS" >> "$GITHUB_ENV"
 
@@ -89,8 +74,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 tools/build_ios_deps.sh device
-          DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 tools/build_ffmpeg_apple.sh device
+          DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 bash tools/build_ios_deps.sh device
+          DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 bash tools/build_ffmpeg_apple.sh device
 
       - name: Generate the PAL translation in the ephemeral runner
         shell: bash
@@ -103,7 +88,7 @@ jobs:
           NFSU2_XBE="$RUNNER_TEMP/game/default.xbe" \
           NFSU2_GEN_DIR="$RUNNER_TEMP/nfsu2-gen" \
           NFSU2_PAL_WORK="$RUNNER_TEMP/nfsu2-pal-work" \
-            tools/regen_pal.sh
+            bash tools/regen_pal.sh
 
       - name: Add temporary iOS Mach VM failure diagnostics
         shell: bash
@@ -142,7 +127,6 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
             build
-
           APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/nfsu2_recomp.app"
           test -d "$APP"
           mkdir -p outputs
