@@ -121,16 +121,22 @@ jobs:
             -scheme nfsu2_recomp \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -jobs 2 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
             build
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/nfsu2_recomp.app"
+
+          # CMake/Xcode writes this target into build-ios/Release-iphoneos.
+          APP="$GITHUB_WORKSPACE/build-ios/Release-iphoneos/nfsu2_recomp.app"
+          echo "Checking app at: $APP"
           test -d "$APP"
+
           mkdir -p outputs
-          python3 tools/package_ipa.py "$APP" outputs/NFSU2-PAL-iOS16-diagnostic-unsigned.ipa
+          python3 tools/package_ipa.py \
+            "$APP" \
+            outputs/NFSU2-PAL-iOS16-diagnostic-unsigned.ipa
+          test -s outputs/NFSU2-PAL-iOS16-diagnostic-unsigned.ipa
 
       - name: Upload unsigned IPA and SHA-256 checksum
         uses: actions/upload-artifact@v4
