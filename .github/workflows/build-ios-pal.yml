@@ -16,8 +16,6 @@ jobs:
   build-ios:
     runs-on: macos-26-intel
     timeout-minutes: 360
-    env:
-      NFSU2_DEPS: ${{ runner.temp }}/nfsu2-deps
     steps:
       - name: Checkout private source repository
         uses: actions/checkout@v4
@@ -61,7 +59,7 @@ jobs:
         id: cache-deps
         uses: actions/cache@v4
         with:
-          path: ${{ env.NFSU2_DEPS }}
+          path: ${{ runner.temp }}/nfsu2-deps
           key: ios-deps-v1-${{ runner.os }}-${{ hashFiles('tools/build_ios_deps.sh', 'tools/build_ffmpeg_apple.sh') }}
 
       - name: Download pinned iOS dependencies
@@ -69,7 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DEPS="$NFSU2_DEPS"
+          DEPS="$RUNNER_TEMP/nfsu2-deps"
           mkdir -p "$DEPS/src/sdl2" "$DEPS/src/glslang" "$DEPS/src/moltenvk" "$DEPS/src/ffmpeg"
           curl -fL --retry 3 'https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz' | tar -xz -C "$DEPS/src/sdl2"
           curl -fL --retry 3 'https://github.com/KhronosGroup/glslang/archive/refs/tags/16.6.0.tar.gz' | tar -xz -C "$DEPS/src/glslang"
@@ -84,8 +82,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 bash tools/build_ios_deps.sh device
-          DEPS="$NFSU2_DEPS" IOS_MIN=16.0 JOBS=2 bash tools/build_ffmpeg_apple.sh device
+          DEPS="$RUNNER_TEMP/nfsu2-deps" IOS_MIN=16.0 JOBS=2 bash tools/build_ios_deps.sh device
+          DEPS="$RUNNER_TEMP/nfsu2-deps" IOS_MIN=16.0 JOBS=2 bash tools/build_ffmpeg_apple.sh device
 
       - name: Cache generated PAL translation
         id: cache-gen
