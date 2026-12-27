@@ -21,7 +21,7 @@ jobs:
       - name: Checkout private source repository
         uses: actions/checkout@v4
         with:
-          ref: optimize-apple-touch
+          ref: main
 
       - name: Checkout workflow helper
         uses: actions/checkout@v4

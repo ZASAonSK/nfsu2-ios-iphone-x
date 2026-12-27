@@ -3,6 +3,13 @@
 from pathlib import Path
 
 
+ios_vm = Path("xboxrecomp/src/platform/ios_vm.c").read_text()
+win32 = Path("xboxrecomp/src/platform/win32_compat.c").read_text()
+if "[ios] vm_map failed:" in ios_vm and "[ios] mach_vm_map failed:" in win32:
+    print("Mach VM failure diagnostics are already present; skipping.")
+    raise SystemExit(0)
+
+
 def replace_once(path: str, old: str, new: str) -> None:
     file = Path(path)
     source = file.read_text()
