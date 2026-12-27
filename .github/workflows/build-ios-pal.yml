@@ -14,7 +14,8 @@ permissions:
 
 jobs:
   build-ios:
-    runs-on: macos-26-intel
+    # macos-26 is the arm64 (M1) runner; CMake and Ninja are preinstalled.
+    runs-on: macos-26
     timeout-minutes: 360
     steps:
       - name: Checkout private source repository
@@ -28,12 +29,13 @@ jobs:
           ref: main
           path: .workflow-support
 
-      - name: Select Xcode and install host tools
+      - name: Select Xcode and check host tools
         shell: bash
         run: |
           set -euo pipefail
           xcodebuild -version
-          brew install cmake ninja
+          cmake --version
+          ninja --version
           python3 --version
 
       - name: Download the private PAL executable from this repository's release
