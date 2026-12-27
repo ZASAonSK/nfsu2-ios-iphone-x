@@ -131,7 +131,7 @@ cmake -S . -B build-ios -G Ninja `
   -DNFSU2_REGION=PAL `
   -DNFSU2_GEN_DIR="$PWD/generated-pal" `
   -DNFSU2_MANUAL_SOURCE="$PWD/recomp_manual.c" `
-  -DNFSU2_IOS_BUNDLE_ID=com.devz.nfsu2
+  -DNFSU2_IOS_BUNDLE_ID=com.zasaonsk.nfsu2
 cmake --build build-ios
 ```
 

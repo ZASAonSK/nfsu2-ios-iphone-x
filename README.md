@@ -57,7 +57,7 @@ This repository contains source and build tools. **Game discs, extracted game fi
 
 ### App identity and public distribution
 
-- Supplied NFSU2 game-cover icon, display name **NFSU2**, bundle identifier **`com.devz.nfsu2`**, version **0.4**, build **3**.
+- Supplied NFSU2 game-cover icon, display name **NFSU2**, bundle identifier **`com.zasaonsk.nfsu2`**, version **0.4**, build **4**.
 - **TrollStore IPA packaging** (`tools/package_trollstore_ipa.py`) embeds the `extended-virtual-addressing` and `increased-memory-limit` entitlements with `ldid`, so the 4 GB guest layout also starts on 3 GB iPhones such as the iPhone X. A local Ninja/Xcross build that skipped Xcode's `actool` gets loose icons from `ios/icons/` and matching `CFBundleIcons` entries from the same script.
 - Windows-hosted iOS cross-compilation is supported with LLVM/lld and the xcross Darwin SDK (`cmake/ios-windows-toolchain.cmake`).
 - Public source excludes game discs/assets, generated game code, personal music, signing credentials and local developer logs/notes. Source test fixtures are synthetic.
@@ -84,7 +84,7 @@ This repository contains source and build tools. **Game discs, extracted game fi
 
 The app targets iPhone and iPad on iOS/iPadOS 16 or later; the native Metal path requires iOS 17 or later. Performance varies with the device, resolution and temperature. Lower `RECOMP_GL_SCALE` if 4× is too demanding.
 
-The bundle identifier is **`com.devz.nfsu2`**. Keep the same bundle ID and signing identity when updating to retain app data. Builds installed with an older identifier have separate storage; back up their game files and saves before changing apps.
+The bundle identifier is **`com.zasaonsk.nfsu2`**. Keep the same bundle ID and signing identity when updating to retain app data. Builds installed with an older identifier (`com.devz.nfsu2`) have separate storage; back up their game files and saves before changing apps, or re-import the game and move `Documents/game/UDATA` and `TDATA` to the new container.
 
 ## Playing
 
@@ -115,7 +115,7 @@ Optional overrides go in `Documents/nfsu2x_env.txt`, one `KEY=VALUE` per line:
 
 ## Build and validation
 
-See [iOS build instructions](docs/IOS_BUILD.md) and [region profiles](docs/REGIONS.md). The default bundle ID is `com.devz.nfsu2`; override `NFSU2_IOS_BUNDLE_ID` and select your own signing team when building. Native VP6 movies use separately linked LGPL FFmpeg frameworks. Windows can cross-compile the same iOS target with LLVM/lld and the xcross SDK via `cmake/ios-windows-toolchain.cmake`; see [Building on Windows (LLVM/xcross)](docs/IOS_BUILD.md#building-on-windows-llvmxcross).
+See [iOS build instructions](docs/IOS_BUILD.md) and [region profiles](docs/REGIONS.md). The default bundle ID is `com.zasaonsk.nfsu2`; override `NFSU2_IOS_BUNDLE_ID` and select your own signing team when building. Native VP6 movies use separately linked LGPL FFmpeg frameworks. Windows can cross-compile the same iOS target with LLVM/lld and the xcross SDK via `cmake/ios-windows-toolchain.cmake`; see [Building on Windows (LLVM/xcross)](docs/IOS_BUILD.md#building-on-windows-llvmxcross).
 
 Source-level regressions are in `tests/apple_touch`, `tests/metal_bindings` and `tests/xiso`. They use synthetic fixtures; no retail disc or music is required. The Metal checks validate GPU pixels, encoder state, feedback snapshots and transform constants at native and 4× scale. CPU submission microbenchmarks do not establish an iPhone gameplay FPS gain.
 

@@ -12,6 +12,7 @@
 ### Diagnostics and display
 
 - Add the optional in-game FPS overlay (`NFSU2_FPS_OVERLAY=1`): a non-interactive, safe-area-aware label at the bottom centre that samples presented frames from both the Metal and MoltenVK renderers twice per second.
+- Set the default bundle identifier to `com.zasaonsk.nfsu2` (build 4) and remove the private CI workflow and temporary VM diagnostic patcher; the mapping diagnostics are now permanent in the source tree.
 - Keep existing frame pacing (`NFSU2_FPS_LIMIT`), render scale (`RECOMP_GL_SCALE`), touch controls, controllers, music and region profiles unchanged.
 
 ### Validation

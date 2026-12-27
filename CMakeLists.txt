@@ -92,7 +92,7 @@ endif()
 # MoltenVK; dependencies from tools/build_ios_deps.sh on CMAKE_PREFIX_PATH.
 if(IOS)
     set(_nfsu2_bundle_name "NFSU2")
-    set(NFSU2_IOS_BUNDLE_ID "com.devz.nfsu2" CACHE STRING "iOS bundle identifier")
+    set(NFSU2_IOS_BUNDLE_ID "com.zasaonsk.nfsu2" CACHE STRING "iOS bundle identifier")
     find_package(SDL2 REQUIRED)
     enable_language(OBJC)
     target_sources(${PROJECT_NAME} PRIVATE src/ios/ios_host.c src/ios/ios_scene.m src/ios/ios_touch.m
@@ -114,7 +114,7 @@ if(IOS)
         MACOSX_BUNDLE_GUI_IDENTIFIER "${NFSU2_IOS_BUNDLE_ID}"
         MACOSX_BUNDLE_BUNDLE_NAME "${_nfsu2_bundle_name}"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "0.4"
-        MACOSX_BUNDLE_BUNDLE_VERSION "3")
+        MACOSX_BUNDLE_BUNDLE_VERSION "4")
 endif()
 
 # Movies: VP6 decoded by FFmpeg instead of the lifted On2 decoder
