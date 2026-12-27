@@ -72,15 +72,28 @@ static HANDLE g_mapping_handle = NULL;
 /* Mirror view pointers for cleanup */
 static void *g_mirror_views[XBOX_NUM_MIRRORS] = {0};
 
-/* The base view and its 28 mirrors occupy one contiguous span. Reserving that
- * span up front is what makes the mirrors placeable at all: each one sits at
- * base + N * 64 MB, and on a host that chose the base for us, those addresses
- * run through whatever the loader already owns. Placing them one at a time
- * means ~3 of 28 collide, and *which* three changes with ASLR. Claiming the
- * whole range first, then carving views out of ground we hold, removes the
- * question. */
+/* The whole guest address space (base view, its 28 mirrors, the contiguous
+ * window, the Extended VMA range and the register apertures) occupies one
+ * contiguous host span, one byte per guest byte. Reserving that span up front
+ * is what makes the fixed placements possible at all: with the OS choosing
+ * the base, base + N * 64 MB and base + 0x80000000..0xFFFFFFFF run through
+ * whatever the loader already owns (on iOS the dyld shared cache sits in the
+ * middle of that range). Placing them one at a time means collisions, and
+ * which ones collide changes with ASLR. Claiming the whole range first, then
+ * carving views out of ground we hold, removes the question. */
 static void *g_span_base = NULL;
 static size_t g_span_size = 0;
+
+/* Release the part of the span a fixed mapping is about to occupy. Darwin's
+ * mach_vm_map(VM_FLAGS_FIXED) refuses an occupied range, so a view or
+ * VirtualAlloc inside the reservation only succeeds after its slice is
+ * dropped from it. Outside the span this does nothing. */
+static void span_release_slice(uintptr_t native, size_t size)
+{
+    if (g_span_base && native >= (uintptr_t)g_span_base
+            && native + size <= (uintptr_t)g_span_base + g_span_size)
+        VirtualFree((LPVOID)native, size, MEM_RELEASE);
+}
 static void *g_tiled_view = NULL;
 
 /* Contiguous / physical memory window (see MemoryLayoutInit).
@@ -2178,9 +2191,17 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
         /* Reserve base + mirrors as one range, and map the base at its head.
          * VirtualFree releases just the slice about to be used, so each view
          * replaces our own reservation rather than racing for free space. */
+#if defined(__APPLE__)
+        /* Apple hosts choose the base from a crowded address space (the dyld
+         * shared cache shares it), so reserve the full 4 GB guest span. */
+        g_span_size = (size_t)0x100000000ULL;
+#else
         g_span_size = g_memory_size * (size_t)(1 + XBOX_NUM_MIRRORS);
+#endif
         g_span_base = VirtualAlloc(NULL, g_span_size, MEM_RESERVE, PAGE_NOACCESS);
         if (g_span_base) {
+            fprintf(stderr, "  Guest span: reserved %zu MB at %p\n",
+                    g_span_size / (1024 * 1024), g_span_base);
             VirtualFree(g_span_base, g_memory_size, MEM_RELEASE);
             g_memory_base = MapViewOfFileEx(g_mapping_handle,
                                             FILE_MAP_ALL_ACCESS, 0, 0,
@@ -2658,6 +2679,7 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
      */
     {
         uintptr_t contig_native = XBOX_CONTIG_BASE + g_memory_offset;
+        span_release_slice(contig_native, XBOX_CONTIG_SIZE);
         g_contig_mapping = CreateFileMappingW(
             INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE,
             0, (DWORD)XBOX_CONTIG_SIZE, NULL);
@@ -2703,6 +2725,7 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
      */
     {
         uintptr_t nv2a_native = XBOX_NV2A_BASE + g_memory_offset;
+        span_release_slice(nv2a_native, XBOX_NV2A_SIZE);
         g_nv2a_memory = VirtualAlloc(
             (LPVOID)nv2a_native,
             XBOX_NV2A_SIZE,
@@ -2748,6 +2771,7 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
      */
     {
         uintptr_t mcpx_native = XBOX_MCPX_BASE + g_memory_offset;
+        span_release_slice(mcpx_native, XBOX_MCPX_SIZE);
         g_mcpx_memory = VirtualAlloc(
             (LPVOID)mcpx_native,
             XBOX_MCPX_SIZE,
@@ -2845,6 +2869,7 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
     /* Flash ROM aperture -- see XBOX_FLASH_BASE for why. */
     {
         uintptr_t flash_native = XBOX_FLASH_BASE + g_memory_offset;
+        span_release_slice(flash_native, XBOX_FLASH_SIZE);
 
         g_flash_memory = VirtualAlloc(
             (LPVOID)flash_native,
@@ -2883,10 +2908,13 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
         uintptr_t kernel_native = XBOX_KERNEL_BASE + g_memory_offset;
         /* Already committed if the contiguous window above succeeded -
          * 0x80010000 sits inside it - so just use that storage. */
-        g_kernel_memory = g_contig_memory
-            ? (void *)kernel_native
-            : VirtualAlloc((LPVOID)kernel_native, KERNEL_PAGE_SIZE,
-                           MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        if (g_contig_memory) {
+            g_kernel_memory = (void *)kernel_native;
+        } else {
+            span_release_slice(kernel_native, KERNEL_PAGE_SIZE);
+            g_kernel_memory = VirtualAlloc((LPVOID)kernel_native, KERNEL_PAGE_SIZE,
+                                           MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        }
         if (g_kernel_memory) {
             /* Zero-fill then set e_lfanew = 0x80 (offset to PE header).
              * With the rest zeroed, NumberOfSections = 0 and the INIT
@@ -2953,8 +2981,7 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
             /* Inside the reservation this hands back the slice we are about
              * to use; outside it (no reservation) this is a no-op on an
              * address we never held. */
-            if (g_span_base)
-                VirtualFree((LPVOID)mirror_base, g_memory_size, MEM_RELEASE);
+            span_release_slice(mirror_base, g_memory_size);
             g_mirror_views[m] = MapViewOfFileEx(
                 g_mapping_handle,
                 FILE_MAP_ALL_ACCESS,
@@ -3005,7 +3032,13 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
         uint64_t extvma_size = (uint64_t)0x7FFE0000u - aliased_top;
         void *extvma_base = (void *)((uintptr_t)g_memory_base + (uintptr_t)aliased_top);
 
-        if (VirtualAlloc(extvma_base, (SIZE_T)extvma_size, MEM_RESERVE, PAGE_NOACCESS)) {
+        int extvma_in_span = g_span_base
+            && (uintptr_t)extvma_base >= (uintptr_t)g_span_base
+            && (uintptr_t)extvma_base + (size_t)extvma_size
+               <= (uintptr_t)g_span_base + g_span_size;
+        if (extvma_in_span
+                || VirtualAlloc(extvma_base, (SIZE_T)extvma_size,
+                                MEM_RESERVE, PAGE_NOACCESS)) {
             g_xbox_extvma_reserved = 1;
             fprintf(stderr, "  Extended VMA: reserved %llu MB at %p\n",
                     (unsigned long long)(extvma_size / (1024 * 1024)), extvma_base);
@@ -3055,6 +3088,7 @@ BOOL xbox_MemoryLayoutInit(const void *xbe_data, size_t xbe_size)
          */
         if (tiled_size > XBOX_CONTIG_SIZE)
             tiled_size = XBOX_CONTIG_SIZE;
+        span_release_slice(tiled_native, tiled_size);
         g_tiled_view = g_contig_mapping
             ? MapViewOfFileEx(
                 g_contig_mapping,

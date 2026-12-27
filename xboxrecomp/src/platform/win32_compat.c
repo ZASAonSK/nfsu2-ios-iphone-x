@@ -1855,13 +1855,17 @@ LPVOID VirtualAlloc(LPVOID address, SIZE_T size, DWORD allocationType, DWORD pro
     if (address) flags |= MAP_FIXED_NOREPLACE;
 #endif
 
+    /* PROT_NONE is 0 on POSIX. Do not mistake PAGE_NOACCESS for "no
+     * protection given": a MEM_RESERVE span that becomes a writable
+     * anonymous mapping is charged as backing store on Darwin, and a large
+     * one (the guest address-space span) then fails with ENOMEM on iOS. */
     void *p;
 #if defined(__APPLE__)
     if (address) {
-        p = mach_map_fixed(address, size, prot ? prot : PROT_READ | PROT_WRITE);
+        p = mach_map_fixed(address, size, prot);
     } else
 #endif
-    p = mmap(address, size, prot ? prot : PROT_READ | PROT_WRITE, flags, -1, 0);
+    p = mmap(address, size, prot, flags, -1, 0);
     if (p == MAP_FAILED) {
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);
         return NULL;
